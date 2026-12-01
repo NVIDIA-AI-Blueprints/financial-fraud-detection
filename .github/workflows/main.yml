@@ -23,6 +23,7 @@ env:
   NOTEBOOK: financial-fraud-usage-link-prediction.ipynb
   RESULT_NAME: Financial-Fraud-Detection_result
   TRAINING_IMAGE: nvcr.io/nvidia/cugraph/financial-fraud-training:2.0.0
+  TRITON_IMAGE: dynamo-triton-with-gpu-xgboost
   QA_PYTEST_MARK: financial_fraud_detection
   QA_PYTEST_FILE: testcases/test_financial_fraud_detection_notebook.py
 
@@ -102,12 +103,31 @@ jobs:
                       hits[old] += src.count(old)
                       src = src.replace(old, new)
               cell["source"] = src.splitlines(keepends=True)
+          wait_subs = {
+              "while True:\n": "for _ in range(90):\n",
+              'print("Error retrieving logs:", e)': 'raise RuntimeError(f"tritonserver container is not running: {e}")',
+          }
+          wait_cells = [c for c in nb["cells"] if "is_server_ready()" in "".join(c["source"])]
+          if len(wait_cells) != 1:
+              raise SystemExit(f"tritonserver wait cells found: {len(wait_cells)}")
+          src = "".join(wait_cells[0]["source"])
+          for old, new in wait_subs.items():
+              if src.count(old) != 1:
+                  raise SystemExit(f"wait cell line not found: {old!r}")
+              src = src.replace(old, new)
+          src = src.rstrip("\n") + '\nelse:\n    raise RuntimeError("tritonserver not ready after 900 s")\n'
+          wait_cells[0]["source"] = src.splitlines(keepends=True)
           missing = [k for k, v in hits.items() if v == 0]
           if missing:
               raise SystemExit(f"notebook lines not found: {missing}")
           json.dump(nb, open(path, "w"), indent=1)
           PY
           docker rmi -f "$TRAINING_IMAGE" 2>/dev/null || true
+
+      - name: Build Triton image
+        run: |
+          set -euo pipefail
+          docker build --progress=plain -t "$TRITON_IMAGE" triton 2>&1 | tee notebooks/triton.build.log
 
       - name: Execute notebook
         env:

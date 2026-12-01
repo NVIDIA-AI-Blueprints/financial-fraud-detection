@@ -22,21 +22,17 @@ ENV PATH=${CONDA_DIR}/bin:${PATH}
 RUN set -eux; \
     ARCH="$(uname -m)"; \
     if [ "$ARCH" = "aarch64" ]; then \
-      MINICONDA_URL="https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-aarch64.sh"; \
+      MINICONDA_URL="https://github.com/conda-forge/miniforge/releases/download/25.3.0-3/Miniforge3-25.3.0-3-Linux-aarch64.sh"; \
       CONDA_SUBDIR=linux-aarch64; \
     else \
-      MINICONDA_URL="https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh"; \
+      MINICONDA_URL="https://github.com/conda-forge/miniforge/releases/download/25.3.0-3/Miniforge3-25.3.0-3-Linux-x86_64.sh"; \
       CONDA_SUBDIR=linux-64; \
     fi; \
     wget -q "$MINICONDA_URL" -O miniconda.sh; \
     bash miniconda.sh -b -p "$CONDA_DIR"; \
     rm miniconda.sh; \
     conda config --set subdir "$CONDA_SUBDIR"; \
-    conda config --set always_yes true; \
-    # Accept TOS
-    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main; \
-    conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r; \
-    conda update -n base -c defaults conda
+    conda config --set always_yes true
 
 
 # Set Conda Python as default
