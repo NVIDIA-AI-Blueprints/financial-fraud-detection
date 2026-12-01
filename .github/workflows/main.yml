@@ -153,13 +153,19 @@ jobs:
           test -s "notebooks/$RESULT_NAME.html"
           ls -lh notebooks/*result* notebooks/*.log
           cd notebooks
+          # The non-root test user writes its report to a directory shared with the runner's group.
+          install -d -m 2770 "$RUNNER_TEMP/qa-report"
+          rc=0
           docker run --rm \
-            -v "./$RESULT_NAME.html:/app/input/$RESULT_NAME.html" \
-            -v "$(pwd):/workspace" \
+            --group-add "$(id -g)" \
+            -v "./$RESULT_NAME.html:/app/input/$RESULT_NAME.html:ro" \
+            -v "$RUNNER_TEMP/qa-report:/workspace" \
             "$TEST_IMAGE" \
             pytest "$QA_PYTEST_FILE" -m "$QA_PYTEST_MARK" --timeout=900 --disable-warnings \
-            --html="/workspace/$QA_PYTEST_MARK.html" --self-contained-html
+            --html="/workspace/$QA_PYTEST_MARK.html" --self-contained-html || rc=$?
+          cp "$RUNNER_TEMP/qa-report/$QA_PYTEST_MARK.html" . || true
           test -s "$QA_PYTEST_MARK.html"
+          exit "$rc"
 
       - name: Collect container logs
         if: always()
