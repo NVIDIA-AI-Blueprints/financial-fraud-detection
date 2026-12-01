@@ -58,11 +58,14 @@ jobs:
       - name: Download TabFormer data
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tabformer" data/TabFormer/raw
+          mkdir -p data/TabFormer/raw
+          # Share the download directory and extracted files with the runner's group.
+          install -d -m 2770 "$RUNNER_TEMP/tabformer"
           docker run --rm \
+            --group-add "$(id -g)" \
             -v "$RUNNER_TEMP/tabformer:/app/downloads" \
             "$TEST_IMAGE" \
-            python utils/financial_fraud_detection_download_box_file.py
+            sh -c 'umask 0007; exec python utils/financial_fraud_detection_download_box_file.py'
           test -s "$RUNNER_TEMP/tabformer/extracted/credit_card/transactions.tgz"
           cp "$RUNNER_TEMP/tabformer/extracted/credit_card/transactions.tgz" data/TabFormer/raw/
           ls -lh data/TabFormer/raw
