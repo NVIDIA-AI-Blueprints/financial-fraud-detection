@@ -13,6 +13,7 @@ concurrency:
 jobs:
   run-notebook:
     runs-on: arc-runners-org-nvidia-ai-bp-1-gpu
+    timeout-minutes: 90
     env:
       NOTEBOOK_PATH: ./financial-fraud-usage-link-prediction.ipynb
       PYTHON_VERSION: 3.12
@@ -149,7 +150,7 @@ jobs:
 
           cd notebooks
           echo "Executing notebook: $NOTEBOOK_PATH"
-          papermill "$NOTEBOOK_PATH" "$OUTPUT_NOTEBOOK" --kernel fraud_blueprint_env --log-output --log-level DEBUG
+          papermill "$NOTEBOOK_PATH" "$OUTPUT_NOTEBOOK" --kernel fraud_blueprint_env --execution-timeout 1800 --log-output --log-level DEBUG
 
       - name: Convert result to html format
         if: always()
@@ -169,6 +170,7 @@ jobs:
 
       - name: Run Test Code
         if: always()
+        timeout-minutes: 10
         env:
           TEST_DOCKER_PULL_KEY: ${{ secrets.TEST_DOCKER_PULL_KEY }}
         run: |
@@ -177,13 +179,21 @@ jobs:
           if [ ! -f "./result.html" ]; then
             echo "Warning: result.html not found"
           fi
+          mkdir -p test-reports && chmod 777 test-reports
           # Run the test and capture the exit code
           echo "$TEST_DOCKER_PULL_KEY" | docker login nvcr.io --username '$oauthtoken' --password-stdin
+          set +e
           docker run --rm \
             -v ./result.html:/app/input/Financial-Fraud-Detection_result.html \
-            -v "$(pwd):/workspace" \
+            -v "$(pwd)/test-reports:/workspace" \
             nvcr.io/rw983xdqtcdp/auto_test_team/blueprint-github-test-image:latest \
             pytest -m financial_fraud_detection --disable-warnings --html=/workspace/financial-fraud-detection.html --self-contained-html
+          TEST_EXIT=$?
+          set -e
+          if [ -f test-reports/financial-fraud-detection.html ]; then
+            cp test-reports/financial-fraud-detection.html ./financial-fraud-detection.html
+          fi
+          exit $TEST_EXIT
 
       - name: Upload the result notebook as artifact
         if: always()
