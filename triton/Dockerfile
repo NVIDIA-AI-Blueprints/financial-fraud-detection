@@ -48,27 +48,20 @@ ENV CONDA_ALWAYS_YES=true
 
 RUN conda install python=3.12
 
-# Install GPU-enabled PyTorch and XGBoost
-
-# RUN conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main && \
-#     conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
-
-RUN conda install --override-channels -c nvidia -c conda-forge \
+# Install GPU-enabled PyTorch, XGBoost, CuPy, and cuDF together so conda resolves compatible numpy/scipy versions
+RUN conda install -y --override-channels -c rapidsai -c nvidia -c conda-forge \
     pytorch=2.7.0=*cuda126* \
     py-xgboost=3.0.2=*cuda128* \
-    ncurses
+    ncurses \
+    cupy=13.4.1 \
+    cudf=25.04 \
+    python=3.12
 
-RUN conda install  --override-channels -c conda-forge cupy=13.4.1
 # Install PyTorch Geometric and Captum for CUDA 12.6 + torch 2.7.0
 RUN $CONDA_DIR/bin/pip install \
     torch-geometric==2.6.1 \
     captum==0.7.0 \
     --extra-index-url https://data.pyg.org/whl/torch-2.7.0+cu126.html
-
-# RUN conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main && \
-#     conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
-
-RUN conda install -y --override-channels -c rapidsai -c nvidia -c conda-forge cudf=25.04 python=3.12
 
 # Validate installation with explicit Python path
 RUN python -c "import torch; print('Torch:', torch.__version__, '| CUDA:', torch.cuda.is_available())"
